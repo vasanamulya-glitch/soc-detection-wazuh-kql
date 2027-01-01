@@ -1,0 +1,33 @@
+// =========================================================
+// Wazuh SOC Detection Lab - Threat Hunting Queries (KQL/DQL)
+// Monitored Endpoint: kali-vm
+// =========================================================
+
+// 1. Sudo Privilege Escalation (Rule 100001 | MITRE T1548.003)
+// Wazuh DQL: agent.name: "kali-vm" and rule.id: "100001"
+WazuhAlerts
+| where agent_name == "kali-vm" and rule_id == "100001"
+| project timestamp, agent_name, rule_level, rule_description, rule_mitre_id, full_log
+| sort by timestamp desc
+
+// 2. SSH Brute-Force / Failed Auth (Rule 100002 | MITRE T1110)
+// Wazuh DQL: agent.name: "kali-vm" and (rule.id: "100002" or rule.mitre.id: "T1110")
+WazuhAlerts
+| where agent_name == "kali-vm" and rule_id == "100002"
+| summarize AttemptCount = count(), FirstSeen = min(timestamp), LastSeen = max(timestamp) by source_ip, agent_name
+| where AttemptCount >= 1
+| sort by LastSeen desc
+
+// 3. Reconnaissance / nmap Activity (Rule 100003 | MITRE T1046)
+// Wazuh DQL: agent.name: "kali-vm" and (rule.id: "100003" or full_log: *nmap*)
+WazuhAlerts
+| where agent_name == "kali-vm" and (rule_id == "100003" or full_log contains "nmap")
+| project timestamp, agent_name, rule_level, rule_description, full_log
+| sort by timestamp desc
+
+// 4. High-Severity MITRE Overview (All Custom Rules)
+// Wazuh DQL: agent.name: "kali-vm" and rule.level >= 10
+WazuhAlerts
+| where agent_name == "kali-vm" and rule_level >= 10
+| summarize AlertCount = count() by rule_id, rule_description, rule_mitre_id
+| sort by AlertCount desc

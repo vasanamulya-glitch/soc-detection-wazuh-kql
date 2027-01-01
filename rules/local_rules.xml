@@ -1,0 +1,29 @@
+<group name="local,syslog,sudo,">
+  <rule id="100001" level="10">
+    <if_sid>5402,5403</if_sid>
+    <description>Custom SOC Rule: Sudo command executed on $(hostname)</description>
+    <mitre>
+      <id>T1548.003</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="local,syslog,sshd,authentication_failures,">
+  <rule id="100002" level="12" frequency="3" timeframe="60">
+    <if_matched_sid>5710</if_matched_sid>
+    <description>Custom SOC Rule: Potential SSH brute-force (3+ failed attempts in 60s)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="local,syslog,recon,">
+  <rule id="100003" level="10">
+    <match>nmap</match>
+    <description>Custom SOC Rule: Reconnaissance tool (nmap) activity detected</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+</group>
