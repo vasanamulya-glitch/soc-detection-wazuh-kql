@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOC Detection Analyzer · Wazuh Rules + MITRE ATT&amp;CK</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #12171f;
+      --border: #2b323d;
+      --border-strong: #444d5a;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.12);
+      --crit: #f87171;
+      --crit-bg: rgba(248, 113, 113, 0.12);
+      --high: #fbbf24;
+      --high-bg: rgba(251, 191, 36, 0.12);
+      --ok: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 0 24px 64px;
+      line-height: 1.5;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    h1 {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 0;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 3px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+    }
+
+    p.sub {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 18px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent);
+      font-size: 0.85em;
+    }
+
+    .dropzone {
+      border: 1px dashed var(--border-strong);
+      background: var(--surface-alt);
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 12px;
+      border-radius: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--text);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 165px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 24px;
+    }
+
+    button {
+      background: var(--accent);
+      color: #0b1220;
+      border: 1px solid var(--accent);
+      border-radius: 3px;
+      padding: 7px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    button:hover { opacity: 0.9; }
+
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 500;
+    }
+
+    button.secondary:hover {
+      border-color: var(--border-strong);
+      opacity: 1;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: var(--surface);
+      padding: 11px 14px;
+    }
+
+    .card .k {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.69rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .card .v {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .v.crit { color: var(--crit); }
+    .v.high { color: var(--high); }
+    .v.accent { color: var(--accent); }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      margin: 28px 0 12px;
+    }
+
+    h2 {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: var(--surface);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.79rem;
+    }
+
+    th {
+      text-align: left;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .pill-crit {
+      color: var(--crit);
+      background: var(--crit-bg);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .pill-high {
+      color: var(--high);
+      background: var(--high-bg);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    .pill-mitre {
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .raw-log { color: var(--muted); font-size: 0.75rem; }
+
+    .empty {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: var(--surface);
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: var(--surface);
+      color: #c9d1d9;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    .copy-small {
+      padding: 3px 10px;
+      font-size: 0.72rem;
+    }
+
+    footer {
+      margin-top: 36px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SOC Detection Analyzer</h1>
+    <span class="badge"><span class="dot"></span>Zero-Upload · Wazuh Rules 100001–100003</span>
+  </header>
+
+  <p class="sub">
+    Local browser simulator for <code>soc-detection-wazuh-kql</code>. Drop or paste Linux <code>auth.log</code> / syslog lines below to evaluate custom Wazuh MITRE ATT&amp;CK detection rules—everything runs client-side in JavaScript.
+  </p>
+
+  <div id="dropzone" class="dropzone">
+    Drop an <code>auth.log</code> / <code>.txt</code> file here, or click to browse
+    <input id="fileInput" type="file" accept=".log,.txt,.csv" hidden />
+  </div>
+
+  <textarea id="logInput" placeholder="Paste auth.log or syslog lines here..."></textarea>
+
+  <div class="controls">
+    <button id="scanBtn" type="button">Run Detection Rules</button>
+    <button id="sampleBtn" class="secondary" type="button">Load Sample Attack Logs</button>
+    <button id="exportBtn" class="secondary" type="button">Export Alerts JSON</button>
+    <button id="clearBtn" class="secondary" type="button">Clear</button>
+  </div>
+
+  <div class="summary">
+    <div class="card"><div class="k">Lines Scanned</div><div class="v" id="statLines">0</div></div>
+    <div class="card"><div class="k">Total Alerts</div><div class="v high" id="statAlerts">0</div></div>
+    <div class="card"><div class="k">Highest Level</div><div class="v crit" id="statMax">0</div></div>
+    <div class="card"><div class="k">MITRE Techniques</div><div class="v accent" id="statMitre">0</div></div>
+  </div>
+
+  <div class="section-head">
+    <h2>Triggered Alerts</h2>
+  </div>
+  <div id="resultsWrap"><div class="empty">No scan run yet. Click "Load Sample Attack Logs" to test Rules 100001, 100002, and 100003.</div></div>
+
+  <div class="section-head">
+    <h2>Matching KQL / DQL Hunting Query</h2>
+    <button id="copyKqlBtn" class="secondary copy-small" type="button">Copy Query</button>
+  </div>
+  <pre id="kqlBox">// Run a scan to generate matching KQL / Wazuh DQL hunting queries.</pre>
+
+  <footer>
+    Repo: <a href="https://github.com/vasanamulya-glitch/soc-detection-wazuh-kql">vasanamulya-glitch/soc-detection-wazuh-kql</a> · Runs 100% locally in your browser.
+  </footer>
+
+  <script>
+    const SAMPLE_LOGS = [
+      "Dec 29 19:58:54 kali-vm sudo: root : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/usr/bin/whoami",
+      "Dec 29 20:01:10 kali-vm sshd[1234]: Failed password for invalid user admin from 192.168.1.50 port 54321 ssh2",
+      "Dec 29 20:01:12 kali-vm sshd[1234]: Failed password for invalid user admin from 192.168.1.50 port 54322 ssh2",
+      "Dec 29 20:01:15 kali-vm sshd[1234]: Failed password for invalid user admin from 192.168.1.50 port 54323 ssh2",
+      "Dec 29 20:02:01 kali-vm kali-recon: executing nmap -sS 192.168.1.0/24",
+      "Dec 29 20:02:45 kali-vm systemd[1]: Started Session 4 of user root."
+    ].join("\n");
+
+    const logInput = document.getElementById("logInput");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const resultsWrap = document.getElementById("resultsWrap");
+    const kqlBox = document.getElementById("kqlBox");
+    const copyKqlBtn = document.getElementById("copyKqlBtn");
+    let lastAlerts = [];
+
+    function analyzeLogs(text) {
+      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const alerts = [];
+      const sshFailuresByIp = {};
+
+      lines.forEach((line, idx) => {
+        const lineNo = idx + 1;
+
+        // Rule 100001: Sudo execution (MITRE T1548.003)
+        if (/\bsudo\b.*COMMAND=/i.test(line)) {
+          alerts.push({
+            line: lineNo,
+            rule_id: "100001",
+            level: 10,
+            mitre: "T1548.003",
+            description: "Custom SOC Rule: Sudo command executed",
+            raw: line
+          });
+        }
+
+        // Rule 100002: SSH brute-force (3+ failed attempts -> MITRE T1110)
+        if (/sshd\[\d+\]:.*Failed password/i.test(line)) {
+          const ipMatch = line.match(/from\s+([0-9.]+)/i);
+          const ip = ipMatch ? ipMatch[1] : "unknown";
+          sshFailuresByIp[ip] = (sshFailuresByIp[ip] || 0) + 1;
+          if (sshFailuresByIp[ip] === 3) {
+            alerts.push({
+              line: lineNo,
+              rule_id: "100002",
+              level: 12,
+              mitre: "T1110",
+              description: `Custom SOC Rule: Potential SSH brute-force (3+ failed attempts from ${ip})`,
+              raw: line
+            });
+          }
+        }
+
+        // Rule 100003: Reconnaissance tool (nmap -> MITRE T1046)
+        if (/\bnmap\b/i.test(line)) {
+          alerts.push({
+            line: lineNo,
+            rule_id: "100003",
+            level: 10,
+            mitre: "T1046",
+            description: "Custom SOC Rule: Reconnaissance tool (nmap) activity detected",
+            raw: line
+          });
+        }
+      });
+
+      lastAlerts = alerts;
+      renderResults(lines.length, alerts);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function renderResults(lineCount, alerts) {
+      document.getElementById("statLines").textContent = lineCount;
+      document.getElementById("statAlerts").textContent = alerts.length;
+      const maxLvl = alerts.reduce((m, a) => Math.max(m, a.level), 0);
+      document.getElementById("statMax").textContent = maxLvl;
+      const mitreSet = new Set(alerts.map((a) => a.mitre));
+      document.getElementById("statMitre").textContent = mitreSet.size;
+
+      if (!alerts.length) {
+        resultsWrap.innerHTML = '<div class="empty">No custom rules triggered on the provided logs.</div>';
+        kqlBox.textContent = "// No alerts triggered.";
+        return;
+      }
+
+      const rows = alerts.map((a) => {
+        const lvlClass = a.level >= 12 ? "pill-crit" : "pill-high";
+        return `
+          <tr>
+            <td>#${a.line}</td>
+            <td>${a.rule_id}</td>
+            <td><span class="pill ${lvlClass}">LVL ${a.level}</span></td>
+            <td><span class="pill pill-mitre">${a.mitre}</span></td>
+            <td>${escapeHtml(a.description)}</td>
+            <td class="raw-log">${escapeHtml(a.raw)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      resultsWrap.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Line</th><th>Rule</th><th>Severity</th><th>MITRE</th><th>Description</th><th>Log Event</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+
+      const ids = [...new Set(alerts.map((a) => `"${a.rule_id}"`))].join(", ");
+      kqlBox.textContent =
+`// Wazuh DQL: agent.name: "kali-vm" and rule.id: (${ids})
+WazuhAlerts
+| where agent_name == "kali-vm" and rule_id in (${ids})
+| project timestamp, agent_name, rule_id, rule_level, rule_mitre_id, rule_description, full_log
+| sort by timestamp desc`;
+    }
+
+    document.getElementById("scanBtn").addEventListener("click", () => analyzeLogs(logInput.value));
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      logInput.value = SAMPLE_LOGS;
+      analyzeLogs(SAMPLE_LOGS);
+    });
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      logInput.value = "";
+      lastAlerts = [];
+      renderResults(0, []);
+    });
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      if (!lastAlerts.length) return alert("Run a scan first to export alerts.");
+      const blob = new Blob([JSON.stringify({ tool: "soc-detection-wazuh-kql", alerts: lastAlerts }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "soc-alerts-report.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+    copyKqlBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(kqlBox.textContent);
+      copyKqlBtn.textContent = "Copied!";
+      setTimeout(() => (copyKqlBtn.textContent = "Copy Query"), 1500);
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      file.text().then((txt) => { logInput.value = txt; analyzeLogs(txt); });
+    });
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      file.text().then((txt) => { logInput.value = txt; analyzeLogs(txt); });
+    });
+  </script>
+</body>
+</html>
